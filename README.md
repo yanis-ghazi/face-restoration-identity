@@ -59,6 +59,13 @@ Cases where restoration lowers LPIPS but the identity drifts: CodeFormer w=0 on 
 
 Full numbers are in `results/summary.csv` (every condition × method) and `results/restoration_gain.csv` (TAR gain over the unrestored input). The remaining figures are in `results/figures/`.
 
+## Takeaways for forensic use
+
+- Run face recognition on the unrestored image. With ArcFace it is never worse than the restored one, and restoration can push a genuine match below the decision threshold.
+- Use restoration only to help a person look at the face, label the output as generated, and keep fidelity high (CodeFormer w=1 or RestoreFormer++). Low-fidelity settings change the identity even on clean faces.
+- Treat very low-resolution faces (CCTV level 3, about 32 px wide) as unidentifiable. Restoration still produces a convincing face there, which is exactly when it is most misleading.
+- Report which recognition model was used to judge a restorer. FaceNet makes restoration look useful on strong degradations, ArcFace shows that it is not.
+
 ## Limitations
 
 - Faces are aligned on the clean image before degradation. On real footage the alignment would have to be done on the degraded face, which fails or drifts at very low resolution.
