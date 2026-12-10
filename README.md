@@ -24,6 +24,7 @@ Generative face restoration makes degraded faces look better, but in a forensic 
 
 1. `notebooks/01_restore_and_embed.ipynb` on Kaggle with a T4, internet on, and the `jessicali9530/lfw-dataset` dataset attached. Set `LIMIT = 16` for a quick check. Each condition is saved as it finishes, so an interrupted run can resume.
 2. `notebooks/02_analysis.ipynb` with the output of the first notebook attached. It writes `summary.csv`, `restoration_gain.csv` and the figures.
+3. `notebooks/03_degraded_alignment.ipynb` with the same setup as the first notebook. It repeats the downscale and CCTV conditions with alignment on the degraded image (about 70 min on 2× T4).
 
 ## Results
 
@@ -59,6 +60,28 @@ Cases where restoration lowers LPIPS but the identity drifts: CodeFormer w=0 on 
 
 Full numbers are in `results/summary.csv` (every condition × method) and `results/restoration_gain.csv` (TAR gain over the unrestored input). The remaining figures are in `results/figures/`.
 
+## Alignment on the degraded image
+
+In notebooks 01–02 the face is aligned on the clean image before degradation. Notebook 03 instead degrades the whole LFW frame and runs RetinaFace and the alignment on the degraded frame, as would happen on real footage. The frame is first resized so the face has the same pixel size as above.
+
+| Condition | Detection rate | Landmark error | No restoration | CodeFormer w=1 | GFPGAN | RestoreFormer++ |
+|---|---|---|---|---|---|---|
+| clean | 1.000 | 0.034 | 0.885 / 0.997 | 0.867 / 0.996 | 0.864 / 0.995 | 0.881 / 0.996 |
+| downscale x16 | 1.000 | 0.047 | 0.482 / 0.995 | 0.552 / 0.973 | 0.507 / 0.962 | 0.597 / 0.981 |
+| CCTV level 2 | 1.000 | 0.061 | 0.255 / 0.978 | 0.435 / 0.900 | 0.359 / 0.842 | 0.431 / 0.902 |
+| CCTV level 3 | 0.976 | 0.158 | 0.001 / 0.118 | 0.005 / 0.009 | 0.018 / 0.039 | 0.004 / 0.008 |
+
+TAR@FAR=1e-3 as FaceNet / ArcFace. Landmark error is the mean distance to the landmarks found on the clean frame, divided by the distance between the eyes.
+
+- **The face is almost always found, but the landmarks drift.** RetinaFace detects 97.6 % of faces even at CCTV level 3, but the landmark error grows from 0.034 on clean frames to 0.061 at level 2 and 0.158 at level 3.
+- **Up to x16 and CCTV level 1, nothing changes.** Results stay within about 0.02 TAR of the clean-alignment run.
+- **At CCTV level 2, everything drops a little.** TAR goes down by up to 0.04 (ArcFace after restoration: 0.92–0.93 → 0.90). At level 3, ArcFace without restoration falls from 0.174 to 0.118.
+- **The conclusions above hold.** Clean alignment is slightly optimistic on the hardest conditions, but it does not change any of them.
+
+![Degraded alignment](results/figures/degraded_alignment.png)
+
+Full numbers in `results/degraded_alignment.csv`.
+
 ## Takeaways for forensic use
 
 - Run face recognition on the unrestored image. With ArcFace it is never worse than the restored one, and restoration can push a genuine match below the decision threshold.
@@ -68,7 +91,7 @@ Full numbers are in `results/summary.csv` (every condition × method) and `resul
 
 ## Limitations
 
-- Faces are aligned on the clean image before degradation. On real footage the alignment would have to be done on the degraded face, which fails or drifts at very low resolution.
+- The main experiment aligns faces on the clean image. Notebook 03 covers alignment on the degraded image for downscaling and the CCTV chain only, and still uses LFW frames, which are centred and frontal.
 - LFW faces are about 110 px wide, so the 512×512 reference is itself an upsampled image; x4 downscaling is close to the native resolution and is a mild degradation here.
 - LPIPS and PSNR are measured against that soft reference, so restorers that add sharp detail are penalised; quality scores should be read relative to each other.
 - FaceNet sees a 160 px crop and ArcFace a 112 px crop, so the same degradation is milder for ArcFace. This explains part of the gap between the two evaluators.
